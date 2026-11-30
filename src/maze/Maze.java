@@ -1,5 +1,6 @@
 package maze;
 
+import java.util.ArrayList;
 import java.util.List;
 
 public final class Maze {
@@ -46,9 +47,21 @@ public final class Maze {
                 && rows.get(p.row()).charAt(p.col()) != '#';
     }
 
-    /** Legal destinations one move from an open cell. */
-    public List<Cell> neighbours(Cell p) {
-        // TODO A: choose a fixed direction order, filter via open(), and document it.
-        return List.of();
+  /**
+ * Legal destinations one move from an open cell.
+ * Direction order is fixed: up, right, down, left.
+ * Only orthogonal moves are allowed (no diagonals). Walls and cells
+ * outside the board are excluded via open(). Returns an empty list
+ * if p itself is not an open cell.
+ */
+public List<Cell> neighbours(Cell p) {
+    List<Cell> result = new ArrayList<>();
+    if (!open(p)) return result;
+    int[][] directions = {{-1, 0}, {0, 1}, {1, 0}, {0, -1}}; // up, right, down, left
+    for (int[] d : directions) {
+        Cell next = new Cell(p.row() + d[0], p.col() + d[1]);
+        if (open(next)) result.add(next);
     }
+    return result;
+}
 }
