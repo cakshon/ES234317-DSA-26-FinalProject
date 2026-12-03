@@ -1,3 +1,13 @@
+/**
+ * ES234317-Algorithm and Data Structures
+ * Semester Ganjil, 2026/2027
+ * Group Capstone Project
+ * Group #5
+ * 1 - 5026251019 - Alberto Marcelo Payong Dahe Belolu (Bartsdentt)
+ * 2 - 5026251121 - Husam Al Ghazali Putra Slamwa (husamalghazali)
+ * 3 - 5026251066 - Chandika Daffa Aqil Radhitya (chandikadaffa)
+ */
+
 package maze;
 
 import java.util.List;
@@ -26,20 +36,15 @@ public final class GameState {
 
     /** Return true only when the move is applied. */
     public boolean move(int dr, int dc) {
-        // TODO B: allow one legal orthogonal step before victory. Count it once.
         if (won()) {
             return false;
         }
-
         Cell next = player.offset(dr, dc);
-
         if (!maze.neighbours(player).contains(next)) {
             return false;
         }
-
         player = next;
         moves++;
-
         return true;
     }
 
