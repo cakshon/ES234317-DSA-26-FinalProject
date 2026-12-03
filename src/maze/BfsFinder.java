@@ -11,12 +11,52 @@
 
 package maze;
 
-import java.util.List;
+import java.util.*;
 
 public final class BfsFinder implements PathFinder {
     @Override
     public List<Cell> path(Maze maze, Cell from, Cell to) {
-        // TODO C: FIFO frontier, discovery record, parents, then route reconstruction.
-        throw new UnsupportedOperationException("Week 2: implement breadth-first search.");
+        if (maze == null || from == null || to == null
+                || !maze.open(from) || !maze.open(to)) {
+            return List.of();
+        }
+
+        Queue<Cell> queue = new ArrayDeque<>();
+        Set<Cell> discovered = new HashSet<>();
+        Map<Cell, Cell> parents = new HashMap<>();
+        queue.add(from);
+        discovered.add(from);
+        while (!queue.isEmpty()) {
+            Cell current = queue.remove();
+            if (current.equals(to)) {
+                break;
+            }
+
+            for (Cell neighbour : maze.neighbours(current)) {
+                if (discovered.add(neighbour)) {
+                    parents.put(neighbour, current);
+                    queue.add(neighbour);
+                }
+            }
+        }
+
+        if (!discovered.contains(to)) {
+            return List.of();
+        }
+
+        List<Cell> route = new ArrayList<>();
+        Cell current = to;
+        while (current != null) {
+            route.add(current);
+
+            if (current.equals(from)) {
+                break;
+            }
+
+            current = parents.get(current);
+        }
+
+        Collections.reverse(route);
+        return route;
     }
 }
