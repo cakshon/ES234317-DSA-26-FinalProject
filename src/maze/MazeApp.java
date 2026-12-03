@@ -24,6 +24,9 @@ public final class MazeApp extends JPanel {
     private final JLabel movesLabel = new JLabel();
     private final JLabel statusLabel = new JLabel();
     private Cell hint;
+    private Cell explosionCell;
+    private boolean exploding = false;
+    private Timer explosionTimer;
 
     // Palet warna tema samudra modern
     private static final Color BG_DARK = new Color(15, 23, 42);
@@ -34,6 +37,7 @@ public final class MazeApp extends JPanel {
     private static final Color HINT_BG = new Color(254, 240, 138);
     private static final Color EXIT_BG = new Color(254, 249, 195);
     private static final Color START_BG = new Color(219, 234, 254);
+    private static final Color EXPLOSION_BG = new Color(254, 215, 170);
 
     public MazeApp(GameState game) {
         super(new BorderLayout(12, 12));
@@ -132,23 +136,94 @@ public final class MazeApp extends JPanel {
         });
     }
 
+    private void stopExplosion() {
+        if (explosionTimer != null && explosionTimer.isRunning()) {
+            explosionTimer.stop();
+        }
+        exploding = false;
+        explosionCell = null;
+    }
+
     private void restartGame() {
+        stopExplosion();
         game.reset();
         hint = null;
         draw("Voyage restarted.");
+    }
+
+    private void triggerBombExplosion(Cell target) {
+        if (exploding) {
+            return;
+        }
+        exploding = true;
+        explosionCell = target;
+        hint = null;
+        draw("💥 BOOM! Hit a bomb! Restarting to start...");
+
+        if (explosionTimer != null && explosionTimer.isRunning()) {
+            explosionTimer.stop();
+        }
+        explosionTimer = new Timer(550, e -> {
+            explosionTimer.stop();
+            exploding = false;
+            explosionCell = null;
+            game.reset();
+            draw("💥 Exploded! Back at the start.");
+        });
+        explosionTimer.setRepeats(false);
+        explosionTimer.start();
+    }
+
+    private Cell findHitBomb(Cell from, int dr, int dc) {
+        Maze maze = game.maze();
+        for (int r = 0; r < maze.height(); r++) {
+            for (int c = 0; c < maze.width(); c++) {
+                Cell candidate = new Cell(r, c);
+                if (!maze.open(candidate) && isAdjacentStep(from, candidate, dr, dc)) {
+                    return candidate;
+                }
+            }
+        }
+        return null;
+    }
+
+    private boolean isAdjacentStep(Cell from, Cell candidate, int dr, int dc) {
+        for (int r = 0; r < game.maze().height(); r++) {
+            for (int c = 0; c < game.maze().width(); c++) {
+                Cell origin = new Cell(r, c);
+                if (origin.equals(from)) {
+                    int targetR = r + dr;
+                    int targetC = c + dc;
+                    return candidate.equals(new Cell(targetR, targetC));
+                }
+            }
+        }
+        return false;
     }
 
     private void direction(JPanel bar, String label, String key, String altKey, int dr, int dc) {
         Action action = new AbstractAction(label) {
             @Override
             public void actionPerformed(ActionEvent event) {
+                if (exploding) {
+                    return;
+                }
                 if (game.won()) {
                     draw("Treasure found! Press Restart to sail again.");
                     return;
                 }
                 boolean moved = game.move(dr, dc);
-                if (moved) hint = null;
-                draw(game.won() ? "🎉 Victory! Ship found the treasure!" : moved ? "Smooth sailing..." : "💥 Watch out! Bomb blocking the way.");
+                if (moved) {
+                    hint = null;
+                    draw(game.won() ? "🎉 Victory! Ship found the treasure!" : "Smooth sailing...");
+                } else {
+                    Cell hitBomb = findHitBomb(game.player(), dr, dc);
+                    if (hitBomb != null) {
+                        triggerBombExplosion(hitBomb);
+                    } else {
+                        draw("🌊 Edge of the ocean! Cannot sail further.");
+                    }
+                }
             }
         };
         JButton btn = createStyledButton(label, new Color(51, 65, 85), Color.WHITE);
@@ -162,6 +237,9 @@ public final class MazeApp extends JPanel {
     }
 
     private void showHint() {
+        if (exploding) {
+            return;
+        }
         if (game.won()) {
             draw("Already at the treasure chest.");
             return;
@@ -181,7 +259,9 @@ public final class MazeApp extends JPanel {
             for (int c = 0; c < tiles[r].length; c++) {
                 Cell p = new Cell(r, c);
                 TileType type;
-                if (p.equals(game.player())) {
+                if (exploding && p.equals(explosionCell)) {
+                    type = TileType.EXPLOSION;
+                } else if (p.equals(game.player())) {
                     type = TileType.SHIP;
                 } else if (p.equals(hint)) {
                     type = TileType.HINT;
@@ -202,10 +282,10 @@ public final class MazeApp extends JPanel {
     }
 
     private enum TileType {
-        SEA, BOMB, SHIP, TREASURE, START, HINT
+        SEA, BOMB, SHIP, TREASURE, START, HINT, EXPLOSION
     }
 
-    /** Custom panel untuk menggambar vektor Kapal, Bom kecil, dan Peti Harta Karun */
+    /** Custom panel untuk menggambar vektor Kapal, Bom kecil, Peti Harta Karun, dan Ledakan */
     private static final class TilePanel extends JPanel {
         private TileType type = TileType.SEA;
 
@@ -233,6 +313,7 @@ public final class MazeApp extends JPanel {
                 case HINT -> HINT_BG;
                 case TREASURE -> EXIT_BG;
                 case START -> START_BG;
+                case EXPLOSION -> EXPLOSION_BG;
                 default -> SEA_LIGHT;
             };
             g2.setColor(bg);
@@ -253,6 +334,7 @@ public final class MazeApp extends JPanel {
                 case TREASURE -> drawTreasureChest(g2, w, h);
                 case START -> drawPortMarker(g2, w, h);
                 case HINT -> drawHintBeacon(g2, w, h);
+                case EXPLOSION -> drawExplosion(g2, w, h);
                 case SEA -> { /* Sudah tergambar air */ }
             }
 
@@ -386,6 +468,38 @@ public final class MazeApp extends JPanel {
             g2.setStroke(new BasicStroke(2f));
             g2.drawRoundRect(x, bodyTop, chestW, bodyH, 5, 5);
             g2.drawRoundRect(x, lidTop, chestW, lidH, 10, 10);
+        }
+
+        private void drawExplosion(Graphics2D g2, int w, int h) {
+            int cx = w / 2;
+            int cy = h / 2;
+            int rOuter = Math.min(w, h) / 2 - 4;
+
+            // Gelombang ledakan luar (merah-oranye)
+            g2.setColor(new Color(239, 68, 68, 210));
+            g2.fillOval(cx - rOuter, cy - rOuter, rOuter * 2, rOuter * 2);
+
+            // Lapisan api tengah (oranye terang)
+            int rMid = (int) Math.round(rOuter * 0.72);
+            g2.setColor(new Color(249, 115, 22));
+            g2.fillOval(cx - rMid, cy - rMid, rMid * 2, rMid * 2);
+
+            // Inti ledakan (kuning terang)
+            int rInner = (int) Math.round(rOuter * 0.42);
+            g2.setColor(new Color(250, 204, 21));
+            g2.fillOval(cx - rInner, cy - rInner, rInner * 2, rInner * 2);
+
+            // Percikan sinar ledakan
+            g2.setColor(new Color(127, 29, 29));
+            g2.setStroke(new BasicStroke(2f));
+            for (int i = 0; i < 8; i++) {
+                double angle = i * Math.PI / 4.0;
+                int x1 = cx + (int) Math.round(Math.cos(angle) * (rMid - 2));
+                int y1 = cy + (int) Math.round(Math.sin(angle) * (rMid - 2));
+                int x2 = cx + (int) Math.round(Math.cos(angle) * (rOuter + 2));
+                int y2 = cy + (int) Math.round(Math.sin(angle) * (rOuter + 2));
+                g2.drawLine(x1, y1, x2, y2);
+            }
         }
 
         private void drawPortMarker(Graphics2D g2, int w, int h) {
