@@ -156,6 +156,8 @@ public final class MazeApp extends JPanel {
             return;
         }
         exploding = true;
+        
+        Sound.play("bump.wav");
         explosionCell = target;
         hint = null;
         draw("💥 BOOM! Hit a bomb! Restarting to start...");
@@ -215,16 +217,18 @@ public final class MazeApp extends JPanel {
                 boolean moved = game.move(dr, dc);
                 if (moved) {
                     hint = null;
+                    Sound.play(game.won() ? "win.wav" : "step.wav");
                     draw(game.won() ? "🎉 Victory! Ship found the treasure!" : "Smooth sailing...");
                 } else {
                     Cell hitBomb = findHitBomb(game.player(), dr, dc);
-                    if (hitBomb != null) {
-                        triggerBombExplosion(hitBomb);
-                    } else {
-                        draw("🌊 Edge of the ocean! Cannot sail further.");
-                    }
+                if (hitBomb != null) {
+                    triggerBombExplosion(hitBomb);
+                } else {
+                    Sound.play("bump.wav");
+                    draw("🌊 Edge of the ocean! Cannot sail further.");
                 }
             }
+        }
         };
         JButton btn = createStyledButton(label, new Color(51, 65, 85), Color.WHITE);
         btn.setAction(action);
